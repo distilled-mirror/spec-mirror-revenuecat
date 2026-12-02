@@ -1680,6 +1680,85 @@ paths:
         <code>project_configuration:apps:read_write</code>. This endpoint
         belongs to the <strong>Project Configuration</strong> domain, which has
         a default rate limit of <strong>60 requests per minute</strong>.
+  /projects/{project_id}/apps/{app_id}/actions/configure_app_store_server_notifications:
+    post:
+      summary: Configure App Store Server Notifications for an app
+      description: >-
+        Sets RevenueCat's App Store Server Notifications URL for one
+        environment,
+
+        `sandbox` (the default) or `production`, on the app in App Store
+        Connect,
+
+        using the App Store Connect API key saved on the app.
+
+
+        If App Store Connect already sends that environment's notifications to
+
+        another URL, the request fails with a 409 unless `overwrite` is true.
+         This endpoint requires the following permission(s): <code>project_configuration:apps:read_write</code>. This endpoint belongs to the <strong>Project Configuration</strong> domain, which has a default rate limit of <strong>60 requests per minute</strong>.
+      operationId: configure-app-store-server-notifications
+      x-revenuecat-rate-limiting-domain: project_configuration
+      x-scopes:
+        - project_configuration:apps:read_write
+      x-release-status: public
+      tags:
+        - App
+      parameters:
+        - name: project_id
+          description: ID of the project
+          required: true
+          in: path
+          schema:
+            type: string
+            maxLength: 255
+            example: proj1ab2c3d4
+        - name: app_id
+          description: ID of the app
+          required: true
+          in: path
+          schema:
+            type: string
+            maxLength: 255
+            example: app1ab2c3d4
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigureAppStoreServerNotificationsRequest'
+      responses:
+        '200':
+          description: Success. App Store Connect sends notifications to RevenueCat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppStoreServerNotificationsConfiguration'
+          headers:
+            RevenueCat-Rate-Limit-Current-Usage:
+              $ref: '#/components/headers/RateLimitCurrentUsage'
+            RevenueCat-Rate-Limit-Current-Limit:
+              $ref: '#/components/headers/RateLimitCurrentLimit'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '423':
+          $ref: '#/components/responses/Locked'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/InternalError'
   /projects/{project_id}/apps/{app_id}/authenticate:
     post:
       summary: Authenticate a subscriber
@@ -2126,6 +2205,7 @@ paths:
                     - creative
                     - priceExperimentId
                     - latestProduct
+                    - latestSubscriptionGroup
                     - customAttribute
                 - type: string
                   pattern: ^customAttribute:[a-zA-Z][a-zA-Z0-9_-]*$
@@ -12707,6 +12787,12 @@ paths:
             minLength: 1
             maxLength: 255
             example: GPA.000-000-000-000
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundSubscriptionTransactionRequest'
       responses:
         '200':
           description: Success
@@ -12740,9 +12826,11 @@ paths:
         '503':
           $ref: '#/components/responses/InternalError'
       description: >-
-        Refund and cancel a Play Store or Galaxy subscription's transaction.
-        Access to the subscription will be revoked. This endpoint requires the
-        following permission(s):
+        Refund a Play Store or Galaxy subscription's transaction. By default,
+        the subscription is also cancelled and access to it is revoked. For a
+        Play Store subscription, set `revoke` to false to refund the transaction
+        without revoking access or cancelling the subscription. This endpoint
+        requires the following permission(s):
         <code>customer_information:subscriptions:read_write</code>. This
         endpoint belongs to the <strong>Subscription Transactions
         Refunds</strong> domain, which has a default rate limit of <strong>480
@@ -13319,6 +13407,584 @@ components:
           type: integer
           example: 23456
       additionalProperties: true
+    AirshipIntegration:
+      type: object
+      description: An integration of a project with Airship.
+      required:
+        - object
+        - id
+        - project_id
+        - status
+        - created_at
+        - vendor
+        - settings
+      properties:
+        object:
+          description: >-
+            String representing the object's type. Objects of the same type
+            share the same value.
+          enum:
+            - integration
+          type: string
+        id:
+          description: The ID of the integration
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: intgr1a2b3c4d5e
+        project_id:
+          description: ID of the project to which the integration belongs
+          type: string
+          example: proj1ab2c3d4
+        status:
+          $ref: '#/components/schemas/IntegrationStatus'
+        created_at:
+          description: The date when the integration was created in ms since epoch
+          type:
+            - integer
+            - 'null'
+          format: int64
+          example: 1658399423658
+        vendor:
+          description: The vendor the integration sends events to.
+          type: string
+          enum:
+            - airship
+          example: airship
+        settings:
+          $ref: '#/components/schemas/AirshipIntegrationSettings'
+      additionalProperties: false
+    AirshipIntegrationSettings:
+      description: >-
+        The settings of an integration with Airship. A secret is never returned:
+        `has_<secret>` says whether it is set. Every event the vendor can send
+        is under `events`, whether it is on or off.
+      type: object
+      additionalProperties: true
+      required:
+        - events
+        - has_app_key
+        - has_sandbox_app_key
+        - has_sandbox_token
+        - has_token
+        - instance
+        - revenue_reporting_mode
+      properties:
+        events:
+          description: The events this integration can send, each with its own settings.
+          type: object
+          additionalProperties: true
+          required:
+            - initial_purchase_event
+            - trial_started_event
+            - trial_converted_event
+            - trial_cancelled_event
+            - renewal_event
+            - cancellation_event
+            - non_renewing_purchase_event
+            - uncancellation_event
+            - subscription_paused_event
+            - expiration_event
+            - billing_issue_event
+            - product_change_event
+          properties:
+            initial_purchase_event:
+              description: A first purchase of a subscription that does not start a trial.
+              x-event-kind: initial_purchase
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_started_event:
+              description: A first purchase of a subscription that starts a free trial.
+              x-event-kind: trial_started
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_converted_event:
+              description: The renewal that turns a free trial into a paid subscription.
+              x-event-kind: trial_converted
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_cancelled_event:
+              description: A cancellation during a free trial.
+              x-event-kind: trial_cancelled
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            renewal_event:
+              description: A renewal of a paid subscription.
+              x-event-kind: renewal
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            cancellation_event:
+              description: A cancellation of a paid subscription.
+              x-event-kind: cancellation
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            non_renewing_purchase_event:
+              description: A purchase that does not renew.
+              x-event-kind: non_renewing_purchase
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            uncancellation_event:
+              description: A cancelled subscription set to renew again.
+              x-event-kind: uncancellation
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            subscription_paused_event:
+              description: A subscription paused by the customer.
+              x-event-kind: subscription_paused
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            expiration_event:
+              description: A subscription that expired.
+              x-event-kind: expiration
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            billing_issue_event:
+              description: A failed attempt to charge the customer.
+              x-event-kind: billing_issue
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            product_change_event:
+              description: A change of the product of a subscription.
+              x-event-kind: product_change
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+        has_app_key:
+          type: boolean
+          description: Whether `app_key` is set.
+        has_sandbox_app_key:
+          type: boolean
+          description: Whether `sandbox_app_key` is set.
+        has_sandbox_token:
+          type: boolean
+          description: Whether `sandbox_token` is set.
+        has_token:
+          type: boolean
+          description: Whether `token` is set.
+        instance:
+          type: string
+          enum:
+            - US
+            - EU
+          description: >-
+            The cloud site of the Airship project, which decides where events
+            are sent.
+        revenue_reporting_mode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - gross
+            - net_of_commission
+            - net_of_commission_and_taxes
+            - null
+          description: >-
+            The revenue reported with each event: gross, net of the store
+            commission, or net of the commission and taxes. When not set: gross,
+            or net of the store commission if the integration has the older
+            report-proceeds option on.
+    AirshipIntegrationSettingsInput:
+      description: >-
+        The settings of an integration with Airship that can be written. On
+        update, a setting that is not sent keeps its value, and a secret sent as
+        `null` is cleared. Under `events`, an enabled event needs a name. On
+        create an event that is not sent is off, and one that is sent is enabled
+        unless it says otherwise. On update an event that is not sent keeps its
+        value, and so does each attribute that is not sent.
+      type: object
+      additionalProperties: false
+      properties:
+        app_key:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The app key of the Airship project production events are sent to.
+            Without it they are not sent.
+          x-environment: production
+          format: password
+        events:
+          description: The events this integration can send, each with its own settings.
+          type: object
+          additionalProperties: false
+          properties:
+            initial_purchase_event:
+              description: A first purchase of a subscription that does not start a trial.
+              x-event-kind: initial_purchase
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: ^(?:[^A-Z\s]+)$
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_started_event:
+              description: A first purchase of a subscription that starts a free trial.
+              x-event-kind: trial_started
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: ^(?:[^A-Z\s]+)$
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_converted_event:
+              description: The renewal that turns a free trial into a paid subscription.
+              x-event-kind: trial_converted
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: ^(?:[^A-Z\s]+)$
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_cancelled_event:
+              description: A cancellation during a free trial.
+              x-event-kind: trial_cancelled
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: ^(?:[^A-Z\s]+)$
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            renewal_event:
+              description: A renewal of a paid subscription.
+              x-event-kind: renewal
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: ^(?:[^A-Z\s]+)$
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            cancellation_event:
+              description: A cancellation of a paid subscription.
+              x-event-kind: cancellation
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: ^(?:[^A-Z\s]+)$
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            non_renewing_purchase_event:
+              description: A purchase that does not renew.
+              x-event-kind: non_renewing_purchase
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: ^(?:[^A-Z\s]+)$
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            uncancellation_event:
+              description: A cancelled subscription set to renew again.
+              x-event-kind: uncancellation
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: ^(?:[^A-Z\s]+)$
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            subscription_paused_event:
+              description: A subscription paused by the customer.
+              x-event-kind: subscription_paused
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: ^(?:[^A-Z\s]+)$
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            expiration_event:
+              description: A subscription that expired.
+              x-event-kind: expiration
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: ^(?:[^A-Z\s]+)$
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            billing_issue_event:
+              description: A failed attempt to charge the customer.
+              x-event-kind: billing_issue
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: ^(?:[^A-Z\s]+)$
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            product_change_event:
+              description: A change of the product of a subscription.
+              x-event-kind: product_change
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: ^(?:[^A-Z\s]+)$
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+        instance:
+          type: string
+          enum:
+            - US
+            - EU
+          description: >-
+            The cloud site of the Airship project, which decides where events
+            are sent. `"US"` on create unless sent.
+        revenue_reporting_mode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - gross
+            - net_of_commission
+            - net_of_commission_and_taxes
+            - null
+          description: >-
+            The revenue reported with each event: gross, net of the store
+            commission, or net of the commission and taxes. When not set: gross,
+            or net of the store commission if the integration has the older
+            report-proceeds option on.
+        sandbox_app_key:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The app key of the Airship project sandbox events are sent to.
+            Without it they are not sent.
+          x-environment: sandbox
+          format: password
+        sandbox_token:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The bearer token sandbox events are sent with. Without it they are
+            not sent.
+          x-environment: sandbox
+          format: password
+        token:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The bearer token production events are sent with. Without it they
+            are not sent. A token and an app key for at least one environment
+            are required.
+          x-environment: production
+          format: password
     AmazonApp:
       type: object
       required:
@@ -13680,6 +14346,144 @@ components:
               example: app1a2b3c4
           additionalProperties: false
       additionalProperties: false
+    AppStoreServerNotificationsConfiguration:
+      type: object
+      description: >-
+        The result of setting RevenueCat's App Store Server Notifications URL in
+        App Store Connect for one environment.
+      required:
+        - object
+        - app_id
+        - environment
+        - status
+      properties:
+        object:
+          description: Object type. Always `app_store_server_notifications_configuration`.
+          type: string
+          enum:
+            - app_store_server_notifications_configuration
+          example: app_store_server_notifications_configuration
+        app_id:
+          description: ID of the app whose App Store Connect app was configured.
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: app1a2b3c4
+        environment:
+          description: The App Store Connect environment that was configured.
+          type: string
+          enum:
+            - sandbox
+            - production
+          example: sandbox
+        status:
+          description: >-
+            `updated` if the URL was set by this request, `unchanged` if App
+            Store Connect already had RevenueCat's URL.
+          type: string
+          enum:
+            - updated
+            - unchanged
+          example: updated
+      additionalProperties: true
+    AppstackIntegration:
+      type: object
+      description: An integration of a project with Appstack.
+      required:
+        - object
+        - id
+        - project_id
+        - status
+        - created_at
+        - vendor
+        - settings
+      properties:
+        object:
+          description: >-
+            String representing the object's type. Objects of the same type
+            share the same value.
+          enum:
+            - integration
+          type: string
+        id:
+          description: The ID of the integration
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: intgr1a2b3c4d5e
+        project_id:
+          description: ID of the project to which the integration belongs
+          type: string
+          example: proj1ab2c3d4
+        status:
+          $ref: '#/components/schemas/IntegrationStatus'
+        created_at:
+          description: The date when the integration was created in ms since epoch
+          type:
+            - integer
+            - 'null'
+          format: int64
+          example: 1658399423658
+        vendor:
+          description: The vendor the integration sends events to.
+          type: string
+          enum:
+            - appstack
+          example: appstack
+        settings:
+          $ref: '#/components/schemas/AppstackIntegrationSettings'
+      additionalProperties: false
+    AppstackIntegrationSettings:
+      description: >-
+        The settings of an integration with Appstack. Sandbox events and
+        redeemed purchases are sent only for the apps RevenueCat has turned them
+        on for. A secret is never returned: `has_<secret>` says whether it is
+        set. It has no setting per event.
+      type: object
+      additionalProperties: true
+      required:
+        - has_authorization_header
+        - webhook_url
+      properties:
+        has_authorization_header:
+          type: boolean
+          description: Whether `authorization_header` is set.
+        webhook_url:
+          type:
+            - string
+            - 'null'
+          description: >-
+            The webhook URL Appstack gives for RevenueCat events. It starts with
+            `https://api.event.appstack.tech/revenuecat/webhook/`. An active
+            integration needs it.
+    AppstackIntegrationSettingsInput:
+      description: >-
+        The settings of an integration with Appstack that can be written.
+        Sandbox events and redeemed purchases are sent only for the apps
+        RevenueCat has turned them on for. On update, a setting that is not sent
+        keeps its value, and a secret sent as `null` is cleared. It has no
+        setting per event.
+      type: object
+      additionalProperties: false
+      properties:
+        authorization_header:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The value of the Authorization header events are sent with. An
+            active integration needs it.
+          format: password
+        webhook_url:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The webhook URL Appstack gives for RevenueCat events. It starts with
+            `https://api.event.appstack.tech/revenuecat/webhook/`. An active
+            integration needs it.
     AssignCustomerOfferingRequest:
       type: object
       additionalProperties: false
@@ -13867,6 +14671,7 @@ components:
                 - creative
                 - priceExperimentId
                 - latestProduct
+                - latestSubscriptionGroup
             - type: string
               pattern: ^customAttribute:[a-zA-Z][a-zA-Z0-9_-]*$
           example: mediaSource
@@ -14020,6 +14825,7 @@ components:
                 - lastAdImpressionAt
                 - lastRewardedAdCompletionAt
                 - latestProduct
+                - latestSubscriptionGroup
                 - latestOffer
                 - latestOfferType
                 - email
@@ -14095,7 +14901,8 @@ components:
             operators (`isAnyOf`, `isNotAnyOf`, `containsAnyOf`) take
             comma-separated values. For `latestProduct`, equality operators use
             product ids (`prod...`), while substring operators use raw product
-            identifier text. For `anyActiveStore`, use store identifiers such as
+            identifier text. For `latestSubscriptionGroup`, use product group
+            ids (`pgrp...`). For `anyActiveStore`, use store identifiers such as
             `app_store`.
           type: string
           default: ''
@@ -14337,6 +15144,7 @@ components:
             - api_key
             - oauth_client
             - service_account
+            - developer_api_key
         actor_identifier:
           type: string
           description: Identifier of the actor that performed the action.
@@ -15137,6 +15945,570 @@ components:
           format: int64
           example: 1739386920000
       additionalProperties: false
+    ClevertapIntegration:
+      type: object
+      description: An integration of a project with CleverTap.
+      required:
+        - object
+        - id
+        - project_id
+        - status
+        - created_at
+        - vendor
+        - settings
+      properties:
+        object:
+          description: >-
+            String representing the object's type. Objects of the same type
+            share the same value.
+          enum:
+            - integration
+          type: string
+        id:
+          description: The ID of the integration
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: intgr1a2b3c4d5e
+        project_id:
+          description: ID of the project to which the integration belongs
+          type: string
+          example: proj1ab2c3d4
+        status:
+          $ref: '#/components/schemas/IntegrationStatus'
+        created_at:
+          description: The date when the integration was created in ms since epoch
+          type:
+            - integer
+            - 'null'
+          format: int64
+          example: 1658399423658
+        vendor:
+          description: The vendor the integration sends events to.
+          type: string
+          enum:
+            - clevertap
+          example: clevertap
+        settings:
+          $ref: '#/components/schemas/ClevertapIntegrationSettings'
+      additionalProperties: false
+    ClevertapIntegrationSettings:
+      description: >-
+        The settings of an integration with CleverTap. A secret is never
+        returned: `has_<secret>` says whether it is set. Every event the vendor
+        can send is under `events`, whether it is on or off.
+      type: object
+      additionalProperties: true
+      required:
+        - account_id
+        - events
+        - has_passcode
+        - has_sandbox_passcode
+        - region
+        - revenue_reporting_mode
+        - sandbox_account_id
+      properties:
+        account_id:
+          type:
+            - string
+            - 'null'
+          description: >-
+            The id of the CleverTap account events are sent to. Sandbox events
+            use it too unless `sandbox_account_id` is set. An active integration
+            needs it.
+        events:
+          description: The events this integration can send, each with its own settings.
+          type: object
+          additionalProperties: true
+          required:
+            - initial_purchase_event
+            - trial_started_event
+            - trial_converted_event
+            - trial_cancelled_event
+            - renewal_event
+            - cancellation_event
+            - non_renewing_purchase_event
+            - uncancellation_event
+            - expiration_event
+            - billing_issue_event
+            - product_change_event
+          properties:
+            initial_purchase_event:
+              description: A first purchase of a subscription that does not start a trial.
+              x-event-kind: initial_purchase
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_started_event:
+              description: A first purchase of a subscription that starts a free trial.
+              x-event-kind: trial_started
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_converted_event:
+              description: The renewal that turns a free trial into a paid subscription.
+              x-event-kind: trial_converted
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_cancelled_event:
+              description: A cancellation during a free trial.
+              x-event-kind: trial_cancelled
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            renewal_event:
+              description: A renewal of a paid subscription.
+              x-event-kind: renewal
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            cancellation_event:
+              description: A cancellation of a paid subscription.
+              x-event-kind: cancellation
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            non_renewing_purchase_event:
+              description: A purchase that does not renew.
+              x-event-kind: non_renewing_purchase
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            uncancellation_event:
+              description: A cancelled subscription set to renew again.
+              x-event-kind: uncancellation
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            expiration_event:
+              description: A subscription that expired.
+              x-event-kind: expiration
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            billing_issue_event:
+              description: A failed attempt to charge the customer.
+              x-event-kind: billing_issue
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            product_change_event:
+              description: A change of the product of a subscription.
+              x-event-kind: product_change
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+        has_passcode:
+          type: boolean
+          description: Whether `passcode` is set.
+        has_sandbox_passcode:
+          type: boolean
+          description: Whether `sandbox_passcode` is set.
+        region:
+          type:
+            - string
+            - 'null'
+          enum:
+            - in1
+            - sg1
+            - us1
+            - sk1
+            - mec1
+            - aps3
+            - null
+          description: >-
+            The region of the CleverTap account, which decides where events are
+            sent. When not set: Europe.
+        revenue_reporting_mode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - gross
+            - net_of_commission
+            - net_of_commission_and_taxes
+            - null
+          description: >-
+            The revenue reported with each event: gross, net of the store
+            commission, or net of the commission and taxes. When not set: gross,
+            or net of the store commission if the integration has the older
+            report-proceeds option on.
+        sandbox_account_id:
+          type:
+            - string
+            - 'null'
+          description: >-
+            The id of the CleverTap account sandbox events are sent to, when it
+            is not the one in `account_id`.
+    ClevertapIntegrationSettingsInput:
+      description: >-
+        The settings of an integration with CleverTap that can be written. On
+        update, a setting that is not sent keeps its value, and a secret sent as
+        `null` is cleared. Under `events`, an enabled event needs a name. On
+        create an event that is not sent is off, and one that is sent is enabled
+        unless it says otherwise. On update an event that is not sent keeps its
+        value, and so does each attribute that is not sent.
+      type: object
+      additionalProperties: false
+      properties:
+        account_id:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The id of the CleverTap account events are sent to. Sandbox events
+            use it too unless `sandbox_account_id` is set. An active integration
+            needs it.
+        events:
+          description: The events this integration can send, each with its own settings.
+          type: object
+          additionalProperties: false
+          properties:
+            initial_purchase_event:
+              description: A first purchase of a subscription that does not start a trial.
+              x-event-kind: initial_purchase
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_started_event:
+              description: A first purchase of a subscription that starts a free trial.
+              x-event-kind: trial_started
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_converted_event:
+              description: The renewal that turns a free trial into a paid subscription.
+              x-event-kind: trial_converted
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_cancelled_event:
+              description: A cancellation during a free trial.
+              x-event-kind: trial_cancelled
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            renewal_event:
+              description: A renewal of a paid subscription.
+              x-event-kind: renewal
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            cancellation_event:
+              description: A cancellation of a paid subscription.
+              x-event-kind: cancellation
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            non_renewing_purchase_event:
+              description: A purchase that does not renew.
+              x-event-kind: non_renewing_purchase
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            uncancellation_event:
+              description: A cancelled subscription set to renew again.
+              x-event-kind: uncancellation
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            expiration_event:
+              description: A subscription that expired.
+              x-event-kind: expiration
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            billing_issue_event:
+              description: A failed attempt to charge the customer.
+              x-event-kind: billing_issue
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            product_change_event:
+              description: A change of the product of a subscription.
+              x-event-kind: product_change
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+        passcode:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The passcode production events are sent with. Without it they are
+            not sent. A passcode for at least one environment is required.
+          x-environment: production
+          format: password
+        region:
+          type:
+            - string
+            - 'null'
+          enum:
+            - in1
+            - sg1
+            - us1
+            - sk1
+            - mec1
+            - aps3
+            - null
+          description: >-
+            The region of the CleverTap account, which decides where events are
+            sent. When not set: Europe.
+        revenue_reporting_mode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - gross
+            - net_of_commission
+            - net_of_commission_and_taxes
+            - null
+          description: >-
+            The revenue reported with each event: gross, net of the store
+            commission, or net of the commission and taxes. When not set: gross,
+            or net of the store commission if the integration has the older
+            report-proceeds option on.
+        sandbox_account_id:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The id of the CleverTap account sandbox events are sent to, when it
+            is not the one in `account_id`.
+        sandbox_passcode:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The passcode sandbox events are sent with. Without it they are not
+            sent.
+          x-environment: sandbox
+          format: password
     Collaborator:
       type: object
       required:
@@ -15198,6 +16570,30 @@ components:
           description: Whether the collaborator has 2FA enabled
           type: boolean
           example: true
+      additionalProperties: false
+    ConfigureAppStoreServerNotificationsRequest:
+      type: object
+      properties:
+        environment:
+          description: >-
+            The App Store Connect environment whose notification URL to set. One
+            environment per request.
+          type: string
+          enum:
+            - sandbox
+            - production
+          default: sandbox
+          example: sandbox
+        overwrite:
+          description: >-
+            If true, replace a notification URL for `environment` that App Store
+            Connect already has and that is not this app's, including another
+            RevenueCat app's, which then stops receiving the notifications. If
+            false, such a URL makes the request fail with a 409 and nothing is
+            changed.
+          type: boolean
+          default: false
+          example: false
       additionalProperties: false
     Country:
       type:
@@ -15456,6 +16852,23 @@ components:
         - ZM
         - ZW
         - AX
+    CreateAirshipIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+        - settings
+      properties:
+        vendor:
+          description: The vendor of the integration. It cannot be changed afterwards.
+          type: string
+          enum:
+            - airship
+          example: airship
+        status:
+          $ref: '#/components/schemas/IntegrationStatusInput'
+        settings:
+          $ref: '#/components/schemas/AirshipIntegrationSettingsInput'
     CreateAppStoreConnectInAppPurchaseInput:
       type: object
       properties: {}
@@ -15490,6 +16903,23 @@ components:
           maxLength: 255
           description: The ID of the subscription group (optional)
       additionalProperties: false
+    CreateAppstackIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+        - settings
+      properties:
+        vendor:
+          description: The vendor of the integration. It cannot be changed afterwards.
+          type: string
+          enum:
+            - appstack
+          example: appstack
+        status:
+          $ref: '#/components/schemas/IntegrationStatusInput'
+        settings:
+          $ref: '#/components/schemas/AppstackIntegrationSettingsInput'
     CreateAudienceRequest:
       type: object
       required:
@@ -15609,6 +17039,23 @@ components:
           example:
             revenue_type: proceeds
       additionalProperties: false
+    CreateClevertapIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+        - settings
+      properties:
+        vendor:
+          description: The vendor of the integration. It cannot be changed afterwards.
+          type: string
+          enum:
+            - clevertap
+          example: clevertap
+        status:
+          $ref: '#/components/schemas/IntegrationStatusInput'
+        settings:
+          $ref: '#/components/schemas/ClevertapIntegrationSettingsInput'
     CreateCustomerRequest:
       type: object
       required:
@@ -15645,6 +17092,23 @@ components:
                 maxLength: 500
                 example: cat@revenuecat.com
       additionalProperties: false
+    CreateCustomerioIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+        - settings
+      properties:
+        vendor:
+          description: The vendor of the integration. It cannot be changed afterwards.
+          type: string
+          enum:
+            - customerio
+          example: customerio
+        status:
+          $ref: '#/components/schemas/IntegrationStatusInput'
+        settings:
+          $ref: '#/components/schemas/CustomerioIntegrationSettingsInput'
     CreateDiscountCodesRequest:
       type: object
       required:
@@ -16203,11 +17667,42 @@ components:
       additionalProperties: false
     CreateIntegrationRequest:
       oneOf:
+        - $ref: '#/components/schemas/CreateAirshipIntegrationRequest'
+        - $ref: '#/components/schemas/CreateAppstackIntegrationRequest'
+        - $ref: '#/components/schemas/CreateClevertapIntegrationRequest'
+        - $ref: '#/components/schemas/CreateCustomerioIntegrationRequest'
+        - $ref: '#/components/schemas/CreateIterableIntegrationRequest'
         - $ref: '#/components/schemas/CreateMixpanelIntegrationRequest'
+        - $ref: '#/components/schemas/CreateSearchadshqIntegrationRequest'
+        - $ref: '#/components/schemas/CreateSingularIntegrationRequest'
       discriminator:
         propertyName: vendor
         mapping:
+          airship: '#/components/schemas/CreateAirshipIntegrationRequest'
+          appstack: '#/components/schemas/CreateAppstackIntegrationRequest'
+          clevertap: '#/components/schemas/CreateClevertapIntegrationRequest'
+          customerio: '#/components/schemas/CreateCustomerioIntegrationRequest'
+          iterable: '#/components/schemas/CreateIterableIntegrationRequest'
           mixpanel: '#/components/schemas/CreateMixpanelIntegrationRequest'
+          searchadshq: '#/components/schemas/CreateSearchadshqIntegrationRequest'
+          singular: '#/components/schemas/CreateSingularIntegrationRequest'
+    CreateIterableIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+        - settings
+      properties:
+        vendor:
+          description: The vendor of the integration. It cannot be changed afterwards.
+          type: string
+          enum:
+            - iterable
+          example: iterable
+        status:
+          $ref: '#/components/schemas/IntegrationStatusInput'
+        settings:
+          $ref: '#/components/schemas/IterableIntegrationSettingsInput'
     CreateMediaAsset400Response:
       allOf:
         - $ref: '#/components/schemas/Error'
@@ -16436,6 +17931,40 @@ components:
           maxLength: 1500
           example: Premium Monthly 2023
       additionalProperties: false
+    CreateSearchadshqIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+        - settings
+      properties:
+        vendor:
+          description: The vendor of the integration. It cannot be changed afterwards.
+          type: string
+          enum:
+            - searchadshq
+          example: searchadshq
+        status:
+          $ref: '#/components/schemas/IntegrationStatusInput'
+        settings:
+          $ref: '#/components/schemas/SearchadshqIntegrationSettingsInput'
+    CreateSingularIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+        - settings
+      properties:
+        vendor:
+          description: The vendor of the integration. It cannot be changed afterwards.
+          type: string
+          enum:
+            - singular
+          example: singular
+        status:
+          $ref: '#/components/schemas/IntegrationStatusInput'
+        settings:
+          $ref: '#/components/schemas/SingularIntegrationSettingsInput'
     CreateVirtualCurrenciesTransactionRequest:
       type: object
       required:
@@ -17066,6 +18595,610 @@ components:
           format: int64
           example: 1658399423658
       additionalProperties: false
+    CustomerioIntegration:
+      type: object
+      description: An integration of a project with Customer.io.
+      required:
+        - object
+        - id
+        - project_id
+        - status
+        - created_at
+        - vendor
+        - settings
+      properties:
+        object:
+          description: >-
+            String representing the object's type. Objects of the same type
+            share the same value.
+          enum:
+            - integration
+          type: string
+        id:
+          description: The ID of the integration
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: intgr1a2b3c4d5e
+        project_id:
+          description: ID of the project to which the integration belongs
+          type: string
+          example: proj1ab2c3d4
+        status:
+          $ref: '#/components/schemas/IntegrationStatus'
+        created_at:
+          description: The date when the integration was created in ms since epoch
+          type:
+            - integer
+            - 'null'
+          format: int64
+          example: 1658399423658
+        vendor:
+          description: The vendor the integration sends events to.
+          type: string
+          enum:
+            - customerio
+          example: customerio
+        settings:
+          $ref: '#/components/schemas/CustomerioIntegrationSettings'
+      additionalProperties: false
+    CustomerioIntegrationSettings:
+      description: >-
+        The settings of an integration with Customer.io. A secret is never
+        returned: `has_<secret>` says whether it is set. Every event the vendor
+        can send is under `events`, whether it is on or off.
+      type: object
+      additionalProperties: true
+      required:
+        - domain
+        - events
+        - has_api_key
+        - has_sandbox_api_key
+        - revenue_reporting_mode
+        - sandbox_site_id
+        - site_id
+        - timestamp_format
+      properties:
+        domain:
+          type: string
+          enum:
+            - US
+            - EU
+          description: >-
+            The region of the Customer.io account, which decides where events
+            are sent.
+        events:
+          description: The events this integration can send, each with its own settings.
+          type: object
+          additionalProperties: true
+          required:
+            - initial_purchase_event
+            - trial_started_event
+            - trial_converted_event
+            - trial_cancelled_event
+            - renewal_event
+            - cancellation_event
+            - non_renewing_purchase_event
+            - uncancellation_event
+            - subscription_paused_event
+            - expiration_event
+            - billing_issue_event
+            - product_change_event
+          properties:
+            initial_purchase_event:
+              description: A first purchase of a subscription that does not start a trial.
+              x-event-kind: initial_purchase
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_started_event:
+              description: A first purchase of a subscription that starts a free trial.
+              x-event-kind: trial_started
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_converted_event:
+              description: The renewal that turns a free trial into a paid subscription.
+              x-event-kind: trial_converted
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_cancelled_event:
+              description: A cancellation during a free trial.
+              x-event-kind: trial_cancelled
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            renewal_event:
+              description: A renewal of a paid subscription.
+              x-event-kind: renewal
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            cancellation_event:
+              description: A cancellation of a paid subscription.
+              x-event-kind: cancellation
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            non_renewing_purchase_event:
+              description: A purchase that does not renew.
+              x-event-kind: non_renewing_purchase
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            uncancellation_event:
+              description: A cancelled subscription set to renew again.
+              x-event-kind: uncancellation
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            subscription_paused_event:
+              description: A subscription paused by the customer.
+              x-event-kind: subscription_paused
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            expiration_event:
+              description: A subscription that expired.
+              x-event-kind: expiration
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            billing_issue_event:
+              description: A failed attempt to charge the customer.
+              x-event-kind: billing_issue
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            product_change_event:
+              description: A change of the product of a subscription.
+              x-event-kind: product_change
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+        has_api_key:
+          type: boolean
+          description: Whether `api_key` is set.
+        has_sandbox_api_key:
+          type: boolean
+          description: Whether `sandbox_api_key` is set.
+        revenue_reporting_mode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - gross
+            - net_of_commission
+            - net_of_commission_and_taxes
+            - null
+          description: >-
+            The revenue reported with each event: gross, net of the store
+            commission, or net of the commission and taxes. When not set: gross,
+            or net of the store commission if the integration has the older
+            report-proceeds option on.
+        sandbox_site_id:
+          type:
+            - string
+            - 'null'
+          description: >-
+            The site id of the Customer.io workspace sandbox events are sent to.
+            Without it they are not sent.
+          x-environment: sandbox
+        site_id:
+          type:
+            - string
+            - 'null'
+          description: >-
+            The site id of the Customer.io workspace production events are sent
+            to. Without it they are not sent.
+          x-environment: production
+        timestamp_format:
+          type: string
+          enum:
+            - iso
+            - epoch_seconds
+          description: >-
+            How the dates in the attributes of an event are written: as ISO 8601
+            text or as seconds since the Unix epoch.
+    CustomerioIntegrationSettingsInput:
+      description: >-
+        The settings of an integration with Customer.io that can be written. On
+        update, a setting that is not sent keeps its value, and a secret sent as
+        `null` is cleared. Under `events`, an enabled event needs a name. On
+        create an event that is not sent is off, and one that is sent is enabled
+        unless it says otherwise. On update an event that is not sent keeps its
+        value, and so does each attribute that is not sent.
+      type: object
+      additionalProperties: false
+      properties:
+        api_key:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The Track API key production events are sent with. Without it they
+            are not sent. A site id and an API key for at least one environment
+            are required.
+          x-environment: production
+          format: password
+        domain:
+          type: string
+          enum:
+            - US
+            - EU
+          description: >-
+            The region of the Customer.io account, which decides where events
+            are sent. `"US"` on create unless sent.
+        events:
+          description: The events this integration can send, each with its own settings.
+          type: object
+          additionalProperties: false
+          properties:
+            initial_purchase_event:
+              description: A first purchase of a subscription that does not start a trial.
+              x-event-kind: initial_purchase
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_started_event:
+              description: A first purchase of a subscription that starts a free trial.
+              x-event-kind: trial_started
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_converted_event:
+              description: The renewal that turns a free trial into a paid subscription.
+              x-event-kind: trial_converted
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_cancelled_event:
+              description: A cancellation during a free trial.
+              x-event-kind: trial_cancelled
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            renewal_event:
+              description: A renewal of a paid subscription.
+              x-event-kind: renewal
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            cancellation_event:
+              description: A cancellation of a paid subscription.
+              x-event-kind: cancellation
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            non_renewing_purchase_event:
+              description: A purchase that does not renew.
+              x-event-kind: non_renewing_purchase
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            uncancellation_event:
+              description: A cancelled subscription set to renew again.
+              x-event-kind: uncancellation
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            subscription_paused_event:
+              description: A subscription paused by the customer.
+              x-event-kind: subscription_paused
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            expiration_event:
+              description: A subscription that expired.
+              x-event-kind: expiration
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            billing_issue_event:
+              description: A failed attempt to charge the customer.
+              x-event-kind: billing_issue
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            product_change_event:
+              description: A change of the product of a subscription.
+              x-event-kind: product_change
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+        revenue_reporting_mode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - gross
+            - net_of_commission
+            - net_of_commission_and_taxes
+            - null
+          description: >-
+            The revenue reported with each event: gross, net of the store
+            commission, or net of the commission and taxes. When not set: gross,
+            or net of the store commission if the integration has the older
+            report-proceeds option on.
+        sandbox_api_key:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The Track API key sandbox events are sent with. Without it they are
+            not sent.
+          x-environment: sandbox
+          format: password
+        sandbox_site_id:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The site id of the Customer.io workspace sandbox events are sent to.
+            Without it they are not sent.
+          x-environment: sandbox
+        site_id:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The site id of the Customer.io workspace production events are sent
+            to. Without it they are not sent.
+          x-environment: production
+        timestamp_format:
+          type: string
+          enum:
+            - iso
+            - epoch_seconds
+          description: >-
+            How the dates in the attributes of an event are written: as ISO 8601
+            text or as seconds since the Unix epoch. `"iso"` on create unless
+            sent.
     DeletedObject:
       type: object
       required:
@@ -18778,11 +20911,25 @@ components:
       additionalProperties: false
     Integration:
       oneOf:
+        - $ref: '#/components/schemas/AirshipIntegration'
+        - $ref: '#/components/schemas/AppstackIntegration'
+        - $ref: '#/components/schemas/ClevertapIntegration'
+        - $ref: '#/components/schemas/CustomerioIntegration'
+        - $ref: '#/components/schemas/IterableIntegration'
         - $ref: '#/components/schemas/MixpanelIntegration'
+        - $ref: '#/components/schemas/SearchadshqIntegration'
+        - $ref: '#/components/schemas/SingularIntegration'
       discriminator:
         propertyName: vendor
         mapping:
+          airship: '#/components/schemas/AirshipIntegration'
+          appstack: '#/components/schemas/AppstackIntegration'
+          clevertap: '#/components/schemas/ClevertapIntegration'
+          customerio: '#/components/schemas/CustomerioIntegration'
+          iterable: '#/components/schemas/IterableIntegration'
           mixpanel: '#/components/schemas/MixpanelIntegration'
+          searchadshq: '#/components/schemas/SearchadshqIntegration'
+          singular: '#/components/schemas/SingularIntegration'
     IntegrationStatus:
       type: string
       description: >-
@@ -18833,8 +20980,15 @@ components:
       type: string
       description: The identifier of an integration vendor.
       enum:
+        - airship
+        - appstack
+        - clevertap
+        - customerio
+        - iterable
         - mixpanel
-      example: mixpanel
+        - searchadshq
+        - singular
+      example: airship
     Invoice:
       type: object
       required:
@@ -18935,6 +21089,590 @@ components:
         unit_amount:
           $ref: '#/components/schemas/MonetaryAmount'
       additionalProperties: false
+    IterableIntegration:
+      type: object
+      description: An integration of a project with Iterable.
+      required:
+        - object
+        - id
+        - project_id
+        - status
+        - created_at
+        - vendor
+        - settings
+      properties:
+        object:
+          description: >-
+            String representing the object's type. Objects of the same type
+            share the same value.
+          enum:
+            - integration
+          type: string
+        id:
+          description: The ID of the integration
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: intgr1a2b3c4d5e
+        project_id:
+          description: ID of the project to which the integration belongs
+          type: string
+          example: proj1ab2c3d4
+        status:
+          $ref: '#/components/schemas/IntegrationStatus'
+        created_at:
+          description: The date when the integration was created in ms since epoch
+          type:
+            - integer
+            - 'null'
+          format: int64
+          example: 1658399423658
+        vendor:
+          description: The vendor the integration sends events to.
+          type: string
+          enum:
+            - iterable
+          example: iterable
+        settings:
+          $ref: '#/components/schemas/IterableIntegrationSettings'
+      additionalProperties: false
+    IterableIntegrationSettings:
+      description: >-
+        The settings of an integration with Iterable. A secret is never
+        returned: `has_<secret>` says whether it is set. Every event the vendor
+        can send is under `events`, whether it is on or off.
+      type: object
+      additionalProperties: true
+      required:
+        - events
+        - has_api_key
+        - has_sandbox_api_key
+        - purchase_tracking_apis
+        - region
+        - revenue_reporting_mode
+      properties:
+        events:
+          description: The events this integration can send, each with its own settings.
+          type: object
+          additionalProperties: true
+          required:
+            - initial_purchase_event
+            - trial_started_event
+            - trial_converted_event
+            - trial_cancelled_event
+            - renewal_event
+            - cancellation_event
+            - non_renewing_purchase_event
+            - uncancellation_event
+            - subscription_paused_event
+            - expiration_event
+            - billing_issue_event
+            - product_change_event
+          properties:
+            initial_purchase_event:
+              description: A first purchase of a subscription that does not start a trial.
+              x-event-kind: initial_purchase
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_started_event:
+              description: A first purchase of a subscription that starts a free trial.
+              x-event-kind: trial_started
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_converted_event:
+              description: The renewal that turns a free trial into a paid subscription.
+              x-event-kind: trial_converted
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_cancelled_event:
+              description: A cancellation during a free trial.
+              x-event-kind: trial_cancelled
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            renewal_event:
+              description: A renewal of a paid subscription.
+              x-event-kind: renewal
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            cancellation_event:
+              description: A cancellation of a paid subscription.
+              x-event-kind: cancellation
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            non_renewing_purchase_event:
+              description: A purchase that does not renew.
+              x-event-kind: non_renewing_purchase
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            uncancellation_event:
+              description: A cancelled subscription set to renew again.
+              x-event-kind: uncancellation
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            subscription_paused_event:
+              description: A subscription paused by the customer.
+              x-event-kind: subscription_paused
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            expiration_event:
+              description: A subscription that expired.
+              x-event-kind: expiration
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            billing_issue_event:
+              description: A failed attempt to charge the customer.
+              x-event-kind: billing_issue
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            product_change_event:
+              description: A change of the product of a subscription.
+              x-event-kind: product_change
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+        has_api_key:
+          type: boolean
+          description: Whether `api_key` is set.
+        has_sandbox_api_key:
+          type: boolean
+          description: Whether `sandbox_api_key` is set.
+        purchase_tracking_apis:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+            enum:
+              - track_purchase
+              - track_custom_event
+          description: >-
+            The Iterable APIs a purchase is sent to: the purchase API, the
+            custom event API, or both. Without one, purchases are not sent. An
+            active integration needs it.
+        region:
+          type:
+            - string
+            - 'null'
+          enum:
+            - US
+            - EU
+            - null
+          description: >-
+            The region of the account, which decides where events are sent. When
+            not set: US.
+        revenue_reporting_mode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - gross
+            - net_of_commission
+            - net_of_commission_and_taxes
+            - null
+          description: >-
+            The revenue reported with each event: gross, net of the store
+            commission, or net of the commission and taxes. When not set: gross,
+            or net of the store commission if the integration has the older
+            report-proceeds option on.
+    IterableIntegrationSettingsInput:
+      description: >-
+        The settings of an integration with Iterable that can be written. On
+        update, a setting that is not sent keeps its value, and a secret sent as
+        `null` is cleared. Under `events`, an enabled event needs a name. On
+        create an event that is not sent is off, and one that is sent is enabled
+        unless it says otherwise. On update an event that is not sent keeps its
+        value, and so does each attribute that is not sent.
+      type: object
+      additionalProperties: false
+      properties:
+        api_key:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The API key production events are sent with. Without it they are not
+            sent. An API key for at least one environment is required.
+          x-environment: production
+          format: password
+        events:
+          description: The events this integration can send, each with its own settings.
+          type: object
+          additionalProperties: false
+          properties:
+            initial_purchase_event:
+              description: A first purchase of a subscription that does not start a trial.
+              x-event-kind: initial_purchase
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_started_event:
+              description: A first purchase of a subscription that starts a free trial.
+              x-event-kind: trial_started
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_converted_event:
+              description: The renewal that turns a free trial into a paid subscription.
+              x-event-kind: trial_converted
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_cancelled_event:
+              description: A cancellation during a free trial.
+              x-event-kind: trial_cancelled
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            renewal_event:
+              description: A renewal of a paid subscription.
+              x-event-kind: renewal
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            cancellation_event:
+              description: A cancellation of a paid subscription.
+              x-event-kind: cancellation
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            non_renewing_purchase_event:
+              description: A purchase that does not renew.
+              x-event-kind: non_renewing_purchase
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            uncancellation_event:
+              description: A cancelled subscription set to renew again.
+              x-event-kind: uncancellation
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            subscription_paused_event:
+              description: A subscription paused by the customer.
+              x-event-kind: subscription_paused
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            expiration_event:
+              description: A subscription that expired.
+              x-event-kind: expiration
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            billing_issue_event:
+              description: A failed attempt to charge the customer.
+              x-event-kind: billing_issue
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            product_change_event:
+              description: A change of the product of a subscription.
+              x-event-kind: product_change
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+        purchase_tracking_apis:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+            enum:
+              - track_purchase
+              - track_custom_event
+          minItems: 1
+          uniqueItems: true
+          description: >-
+            The Iterable APIs a purchase is sent to: the purchase API, the
+            custom event API, or both. Without one, purchases are not sent. An
+            active integration needs it.
+        region:
+          type:
+            - string
+            - 'null'
+          enum:
+            - US
+            - EU
+            - null
+          description: >-
+            The region of the account, which decides where events are sent. When
+            not set: US.
+        revenue_reporting_mode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - gross
+            - net_of_commission
+            - net_of_commission_and_taxes
+            - null
+          description: >-
+            The revenue reported with each event: gross, net of the store
+            commission, or net of the commission and taxes. When not set: gross,
+            or net of the store commission if the integration has the older
+            report-proceeds option on.
+        sandbox_api_key:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The API key sandbox events are sent with. Without it they are not
+            sent.
+          x-environment: sandbox
+          format: password
     ListAccountBillingInvoices:
       type: object
       required:
@@ -20462,9 +23200,9 @@ components:
       additionalProperties: false
     MixpanelIntegrationSettings:
       description: >-
-        The settings of a Mixpanel integration. A secret is never returned:
-        `has_<secret>` says whether it is set. Every event the vendor can send
-        is under `events`, whether it is on or off.
+        The settings of an integration with Mixpanel. A secret is never
+        returned: `has_<secret>` says whether it is set. Every event the vendor
+        can send is under `events`, whether it is on or off.
       type: object
       additionalProperties: true
       required:
@@ -20947,12 +23685,12 @@ components:
             The US endpoint when not set.
     MixpanelIntegrationSettingsInput:
       description: >-
-        The settings of a Mixpanel integration that can be written. On update, a
-        setting that is not sent keeps its value, and a secret sent as `null` is
-        cleared. Under `events`, an enabled event needs a name. On create an
-        event that is not sent is off, and one that is sent is enabled unless it
-        says otherwise. On update an event that is not sent keeps its value, and
-        so does each attribute that is not sent.
+        The settings of an integration with Mixpanel that can be written. On
+        update, a setting that is not sent keeps its value, and a secret sent as
+        `null` is cleared. Under `events`, an enabled event needs a name. On
+        create an event that is not sent is off, and one that is sent is enabled
+        unless it says otherwise. On update an event that is not sent keeps its
+        value, and so does each attribute that is not sent.
       type: object
       additionalProperties: false
       properties:
@@ -23158,6 +25896,20 @@ components:
           format: int64
           example: 1658399423658
       additionalProperties: false
+    RefundSubscriptionTransactionRequest:
+      type: object
+      properties:
+        revoke:
+          description: >-
+            If true, the customer loses access and the subscription is
+            cancelled, so it does not renew. If false, only the transaction is
+            refunded: the customer keeps access and the subscription keeps
+            renewing. Only Play Store subscriptions support false. Play Pass
+            subscriptions are always revoked.
+          type: boolean
+          default: true
+          example: false
+      additionalProperties: false
     RestorePurchaseByOrderIdRequest:
       type: object
       additionalProperties: false
@@ -23353,6 +26105,428 @@ components:
               maxLength: 30
           additionalProperties: false
       additionalProperties: false
+    SearchadshqIntegration:
+      type: object
+      description: An integration of a project with SplitMetrics Acquire.
+      required:
+        - object
+        - id
+        - project_id
+        - status
+        - created_at
+        - vendor
+        - settings
+      properties:
+        object:
+          description: >-
+            String representing the object's type. Objects of the same type
+            share the same value.
+          enum:
+            - integration
+          type: string
+        id:
+          description: The ID of the integration
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: intgr1a2b3c4d5e
+        project_id:
+          description: ID of the project to which the integration belongs
+          type: string
+          example: proj1ab2c3d4
+        status:
+          $ref: '#/components/schemas/IntegrationStatus'
+        created_at:
+          description: The date when the integration was created in ms since epoch
+          type:
+            - integer
+            - 'null'
+          format: int64
+          example: 1658399423658
+        vendor:
+          description: The vendor the integration sends events to.
+          type: string
+          enum:
+            - searchadshq
+          example: searchadshq
+        settings:
+          $ref: '#/components/schemas/SearchadshqIntegrationSettings'
+      additionalProperties: false
+    SearchadshqIntegrationSettings:
+      description: >-
+        The settings of an integration with SplitMetrics Acquire. Only App Store
+        events of customers attributed to Apple Search Ads are sent, and only
+        for an app that has its App Store ID set. A secret is never returned:
+        `has_<secret>` says whether it is set. Every event the vendor can send
+        is under `events`, whether it is on or off.
+      type: object
+      additionalProperties: true
+      required:
+        - events
+        - has_organization_id
+        - revenue_reporting_mode
+      properties:
+        events:
+          description: The events this integration can send, each with its own settings.
+          type: object
+          additionalProperties: true
+          required:
+            - initial_purchase_event
+            - trial_started_event
+            - trial_converted_event
+            - trial_cancelled_event
+            - renewal_event
+            - cancellation_event
+            - non_renewing_purchase_event
+            - uncancellation_event
+            - expiration_event
+          properties:
+            initial_purchase_event:
+              description: A first purchase of a subscription that does not start a trial.
+              x-event-kind: initial_purchase
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_started_event:
+              description: A first purchase of a subscription that starts a free trial.
+              x-event-kind: trial_started
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_converted_event:
+              description: The renewal that turns a free trial into a paid subscription.
+              x-event-kind: trial_converted
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_cancelled_event:
+              description: A cancellation during a free trial.
+              x-event-kind: trial_cancelled
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            renewal_event:
+              description: A renewal of a paid subscription.
+              x-event-kind: renewal
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            cancellation_event:
+              description: A cancellation of a paid subscription.
+              x-event-kind: cancellation
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            non_renewing_purchase_event:
+              description: A purchase that does not renew.
+              x-event-kind: non_renewing_purchase
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            uncancellation_event:
+              description: A cancelled subscription set to renew again.
+              x-event-kind: uncancellation
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            expiration_event:
+              description: A subscription that expired.
+              x-event-kind: expiration
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+        has_organization_id:
+          type: boolean
+          description: Whether `organization_id` is set.
+        revenue_reporting_mode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - gross
+            - net_of_commission
+            - net_of_commission_and_taxes
+            - null
+          description: >-
+            The revenue reported with each event: gross, net of the store
+            commission, or net of the commission and taxes. When not set: gross,
+            or net of the store commission if the integration has the older
+            report-proceeds option on.
+    SearchadshqIntegrationSettingsInput:
+      description: >-
+        The settings of an integration with SplitMetrics Acquire that can be
+        written. Only App Store events of customers attributed to Apple Search
+        Ads are sent, and only for an app that has its App Store ID set. On
+        update, a setting that is not sent keeps its value, and a secret sent as
+        `null` is cleared. Under `events`, an enabled event needs a name. On
+        create an event that is not sent is off, and one that is sent is enabled
+        unless it says otherwise. On update an event that is not sent keeps its
+        value, and so does each attribute that is not sent.
+      type: object
+      additionalProperties: false
+      properties:
+        events:
+          description: The events this integration can send, each with its own settings.
+          type: object
+          additionalProperties: false
+          properties:
+            initial_purchase_event:
+              description: A first purchase of a subscription that does not start a trial.
+              x-event-kind: initial_purchase
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_started_event:
+              description: A first purchase of a subscription that starts a free trial.
+              x-event-kind: trial_started
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_converted_event:
+              description: The renewal that turns a free trial into a paid subscription.
+              x-event-kind: trial_converted
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_cancelled_event:
+              description: A cancellation during a free trial.
+              x-event-kind: trial_cancelled
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            renewal_event:
+              description: A renewal of a paid subscription.
+              x-event-kind: renewal
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            cancellation_event:
+              description: A cancellation of a paid subscription.
+              x-event-kind: cancellation
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            non_renewing_purchase_event:
+              description: A purchase that does not renew.
+              x-event-kind: non_renewing_purchase
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            uncancellation_event:
+              description: A cancelled subscription set to renew again.
+              x-event-kind: uncancellation
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            expiration_event:
+              description: A subscription that expired.
+              x-event-kind: expiration
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+        organization_id:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The client ID of the SplitMetrics Acquire (formerly Search Ads HQ)
+            account events are sent to. An active integration needs it.
+          format: password
+        revenue_reporting_mode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - gross
+            - net_of_commission
+            - net_of_commission_and_taxes
+            - null
+          description: >-
+            The revenue reported with each event: gross, net of the store
+            commission, or net of the commission and taxes. When not set: gross,
+            or net of the store commission if the integration has the older
+            report-proceeds option on.
     SetCustomerAttributesRequest:
       type: object
       additionalProperties: false
@@ -23392,6 +26566,561 @@ components:
             value: John Appleseed
           - name: my_custom_attr
             value: custom value
+    SingularIntegration:
+      type: object
+      description: An integration of a project with Singular.
+      required:
+        - object
+        - id
+        - project_id
+        - status
+        - created_at
+        - vendor
+        - settings
+      properties:
+        object:
+          description: >-
+            String representing the object's type. Objects of the same type
+            share the same value.
+          enum:
+            - integration
+          type: string
+        id:
+          description: The ID of the integration
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: intgr1a2b3c4d5e
+        project_id:
+          description: ID of the project to which the integration belongs
+          type: string
+          example: proj1ab2c3d4
+        status:
+          $ref: '#/components/schemas/IntegrationStatus'
+        created_at:
+          description: The date when the integration was created in ms since epoch
+          type:
+            - integer
+            - 'null'
+          format: int64
+          example: 1658399423658
+        vendor:
+          description: The vendor the integration sends events to.
+          type: string
+          enum:
+            - singular
+          example: singular
+        settings:
+          $ref: '#/components/schemas/SingularIntegrationSettings'
+      additionalProperties: false
+    SingularIntegrationSettings:
+      description: >-
+        The settings of an integration with Singular. A secret is never
+        returned: `has_<secret>` says whether it is set. Every event the vendor
+        can send is under `events`, whether it is on or off.
+      type: object
+      additionalProperties: true
+      required:
+        - events
+        - has_api_key
+        - has_sandbox_api_key
+        - report_early_renewals
+        - revenue_reporting_mode
+      properties:
+        events:
+          description: The events this integration can send, each with its own settings.
+          type: object
+          additionalProperties: true
+          required:
+            - initial_purchase_event
+            - trial_started_event
+            - trial_converted_event
+            - trial_cancelled_event
+            - renewal_event
+            - cancellation_event
+            - non_renewing_purchase_event
+            - uncancellation_event
+            - subscription_paused_event
+            - expiration_event
+            - billing_issue_event
+            - product_change_event
+          properties:
+            initial_purchase_event:
+              description: A first purchase of a subscription that does not start a trial.
+              x-event-kind: initial_purchase
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_started_event:
+              description: A first purchase of a subscription that starts a free trial.
+              x-event-kind: trial_started
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_converted_event:
+              description: The renewal that turns a free trial into a paid subscription.
+              x-event-kind: trial_converted
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_cancelled_event:
+              description: A cancellation during a free trial.
+              x-event-kind: trial_cancelled
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            renewal_event:
+              description: A renewal of a paid subscription.
+              x-event-kind: renewal
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            cancellation_event:
+              description: A cancellation of a paid subscription.
+              x-event-kind: cancellation
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            non_renewing_purchase_event:
+              description: A purchase that does not renew.
+              x-event-kind: non_renewing_purchase
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            uncancellation_event:
+              description: A cancelled subscription set to renew again.
+              x-event-kind: uncancellation
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            subscription_paused_event:
+              description: A subscription paused by the customer.
+              x-event-kind: subscription_paused
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            expiration_event:
+              description: A subscription that expired.
+              x-event-kind: expiration
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            billing_issue_event:
+              description: A failed attempt to charge the customer.
+              x-event-kind: billing_issue
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            product_change_event:
+              description: A change of the product of a subscription.
+              x-event-kind: product_change
+              type: object
+              additionalProperties: true
+              required:
+                - name
+                - enabled
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+        has_api_key:
+          type: boolean
+          description: Whether `api_key` is set.
+        has_sandbox_api_key:
+          type: boolean
+          description: Whether `sandbox_api_key` is set.
+        report_early_renewals:
+          type: boolean
+          description: >-
+            Whether a renewal paid before it is due is reported when it is paid,
+            instead of when it was due.
+        revenue_reporting_mode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - gross
+            - net_of_commission
+            - net_of_commission_and_taxes
+            - null
+          description: >-
+            The revenue reported with each event: gross, net of the store
+            commission, or net of the commission and taxes. When not set: gross,
+            or net of the store commission if the integration has the older
+            report-proceeds option on.
+    SingularIntegrationSettingsInput:
+      description: >-
+        The settings of an integration with Singular that can be written. On
+        update, a setting that is not sent keeps its value, and a secret sent as
+        `null` is cleared. Under `events`, an enabled event needs a name. On
+        create an event that is not sent is off, and one that is sent is enabled
+        unless it says otherwise. On update an event that is not sent keeps its
+        value, and so does each attribute that is not sent.
+      type: object
+      additionalProperties: false
+      properties:
+        api_key:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The SDK key production events are sent with. Without it they are not
+            sent. An SDK key for at least one environment is required.
+          x-environment: production
+          format: password
+        events:
+          description: The events this integration can send, each with its own settings.
+          type: object
+          additionalProperties: false
+          properties:
+            initial_purchase_event:
+              description: A first purchase of a subscription that does not start a trial.
+              x-event-kind: initial_purchase
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  maxLength: 32
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_started_event:
+              description: A first purchase of a subscription that starts a free trial.
+              x-event-kind: trial_started
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  maxLength: 32
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_converted_event:
+              description: The renewal that turns a free trial into a paid subscription.
+              x-event-kind: trial_converted
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  maxLength: 32
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            trial_cancelled_event:
+              description: A cancellation during a free trial.
+              x-event-kind: trial_cancelled
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  maxLength: 32
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            renewal_event:
+              description: A renewal of a paid subscription.
+              x-event-kind: renewal
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  maxLength: 32
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            cancellation_event:
+              description: A cancellation of a paid subscription.
+              x-event-kind: cancellation
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  maxLength: 32
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            non_renewing_purchase_event:
+              description: A purchase that does not renew.
+              x-event-kind: non_renewing_purchase
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  maxLength: 32
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            uncancellation_event:
+              description: A cancelled subscription set to renew again.
+              x-event-kind: uncancellation
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  maxLength: 32
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            subscription_paused_event:
+              description: A subscription paused by the customer.
+              x-event-kind: subscription_paused
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  maxLength: 32
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            expiration_event:
+              description: A subscription that expired.
+              x-event-kind: expiration
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  maxLength: 32
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            billing_issue_event:
+              description: A failed attempt to charge the customer.
+              x-event-kind: billing_issue
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  maxLength: 32
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+            product_change_event:
+              description: A change of the product of a subscription.
+              x-event-kind: product_change
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: \S
+                  maxLength: 32
+                  description: The name the event is sent under.
+                enabled:
+                  type: boolean
+                  description: Whether the event is sent.
+        report_early_renewals:
+          type: boolean
+          description: >-
+            Whether a renewal paid before it is due is reported when it is paid,
+            instead of when it was due. `false` on create unless sent.
+        revenue_reporting_mode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - gross
+            - net_of_commission
+            - net_of_commission_and_taxes
+            - null
+          description: >-
+            The revenue reported with each event: gross, net of the store
+            commission, or net of the commission and taxes. When not set: gross,
+            or net of the store commission if the integration has the older
+            report-proceeds option on.
+        sandbox_api_key:
+          type:
+            - string
+            - 'null'
+          pattern: \S
+          description: >-
+            The SDK key sandbox events are sent with. Without it they are not
+            sent.
+          x-environment: sandbox
+          format: password
     StateDeclaration:
       description: >-
         Declaration of a single paywall state key, giving its value type and a
@@ -24309,6 +28038,24 @@ components:
           type: boolean
           default: false
       additionalProperties: false
+    UpdateAirshipIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+      properties:
+        vendor:
+          description: >-
+            The vendor of the integration, which says how to read `settings`. It
+            has to be the one the integration was created with.
+          type: string
+          enum:
+            - airship
+          example: airship
+        status:
+          $ref: '#/components/schemas/IntegrationStatusInput'
+        settings:
+          $ref: '#/components/schemas/AirshipIntegrationSettingsInput'
     UpdateAppRequest:
       type: object
       properties:
@@ -24553,6 +28300,24 @@ components:
               type: boolean
               example: true
       additionalProperties: false
+    UpdateAppstackIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+      properties:
+        vendor:
+          description: >-
+            The vendor of the integration, which says how to read `settings`. It
+            has to be the one the integration was created with.
+          type: string
+          enum:
+            - appstack
+          example: appstack
+        status:
+          $ref: '#/components/schemas/IntegrationStatusInput'
+        settings:
+          $ref: '#/components/schemas/AppstackIntegrationSettingsInput'
     UpdateAudienceRequest:
       type: object
       minProperties: 1
@@ -24594,6 +28359,42 @@ components:
           format: date
           example: '2024-01-20'
       additionalProperties: false
+    UpdateClevertapIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+      properties:
+        vendor:
+          description: >-
+            The vendor of the integration, which says how to read `settings`. It
+            has to be the one the integration was created with.
+          type: string
+          enum:
+            - clevertap
+          example: clevertap
+        status:
+          $ref: '#/components/schemas/IntegrationStatusInput'
+        settings:
+          $ref: '#/components/schemas/ClevertapIntegrationSettingsInput'
+    UpdateCustomerioIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+      properties:
+        vendor:
+          description: >-
+            The vendor of the integration, which says how to read `settings`. It
+            has to be the one the integration was created with.
+          type: string
+          enum:
+            - customerio
+          example: customerio
+        status:
+          $ref: '#/components/schemas/IntegrationStatusInput'
+        settings:
+          $ref: '#/components/schemas/CustomerioIntegrationSettingsInput'
     UpdateDiscountOfferRequest:
       type: object
       minProperties: 1
@@ -25000,11 +28801,43 @@ components:
       additionalProperties: false
     UpdateIntegrationRequest:
       oneOf:
+        - $ref: '#/components/schemas/UpdateAirshipIntegrationRequest'
+        - $ref: '#/components/schemas/UpdateAppstackIntegrationRequest'
+        - $ref: '#/components/schemas/UpdateClevertapIntegrationRequest'
+        - $ref: '#/components/schemas/UpdateCustomerioIntegrationRequest'
+        - $ref: '#/components/schemas/UpdateIterableIntegrationRequest'
         - $ref: '#/components/schemas/UpdateMixpanelIntegrationRequest'
+        - $ref: '#/components/schemas/UpdateSearchadshqIntegrationRequest'
+        - $ref: '#/components/schemas/UpdateSingularIntegrationRequest'
       discriminator:
         propertyName: vendor
         mapping:
+          airship: '#/components/schemas/UpdateAirshipIntegrationRequest'
+          appstack: '#/components/schemas/UpdateAppstackIntegrationRequest'
+          clevertap: '#/components/schemas/UpdateClevertapIntegrationRequest'
+          customerio: '#/components/schemas/UpdateCustomerioIntegrationRequest'
+          iterable: '#/components/schemas/UpdateIterableIntegrationRequest'
           mixpanel: '#/components/schemas/UpdateMixpanelIntegrationRequest'
+          searchadshq: '#/components/schemas/UpdateSearchadshqIntegrationRequest'
+          singular: '#/components/schemas/UpdateSingularIntegrationRequest'
+    UpdateIterableIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+      properties:
+        vendor:
+          description: >-
+            The vendor of the integration, which says how to read `settings`. It
+            has to be the one the integration was created with.
+          type: string
+          enum:
+            - iterable
+          example: iterable
+        status:
+          $ref: '#/components/schemas/IntegrationStatusInput'
+        settings:
+          $ref: '#/components/schemas/IterableIntegrationSettingsInput'
     UpdateMixpanelIntegrationRequest:
       type: object
       additionalProperties: false
@@ -25085,6 +28918,42 @@ components:
             production transactions.
           $ref: '#/components/schemas/ProductType'
       additionalProperties: false
+    UpdateSearchadshqIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+      properties:
+        vendor:
+          description: >-
+            The vendor of the integration, which says how to read `settings`. It
+            has to be the one the integration was created with.
+          type: string
+          enum:
+            - searchadshq
+          example: searchadshq
+        status:
+          $ref: '#/components/schemas/IntegrationStatusInput'
+        settings:
+          $ref: '#/components/schemas/SearchadshqIntegrationSettingsInput'
+    UpdateSingularIntegrationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+      properties:
+        vendor:
+          description: >-
+            The vendor of the integration, which says how to read `settings`. It
+            has to be the one the integration was created with.
+          type: string
+          enum:
+            - singular
+          example: singular
+        status:
+          $ref: '#/components/schemas/IntegrationStatusInput'
+        settings:
+          $ref: '#/components/schemas/SingularIntegrationSettingsInput'
     UpdateVirtualCurrenciesBalanceRequest:
       type: object
       required:
