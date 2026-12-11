@@ -8968,6 +8968,204 @@ paths:
         endpoint belongs to the <strong>Project Configuration</strong> domain,
         which has a default rate limit of <strong>60 requests per
         minute</strong>.
+  /projects/{project_id}/integrations/{integration_id}/event_deliveries:
+    get:
+      summary: List the event deliveries of an integration
+      description: >-
+        Lists the event deliveries whose newest attempt was made from
+        `start_date` to `end_date`, in UTC, newest activity first. A list covers
+        31 days at most, from the last 18 months. Without `end_date` it ends
+        today, or 6 days after `start_date` when that is sooner. Without
+        `start_date` it starts 6 days before `end_date`. `starting_after` is a
+        cursor of the list, not the ID of an item: follow `next_page`. This
+        endpoint requires the following permission(s):
+        <code>project_configuration:integrations:read</code>. This endpoint
+        belongs to the <strong>Project Configuration</strong> domain, which has
+        a default rate limit of <strong>60 requests per minute</strong>.
+      operationId: list-integration-event-deliveries
+      x-revenuecat-rate-limiting-domain: project_configuration
+      x-scopes:
+        - project_configuration:integrations:read
+      tags:
+        - Integration
+      parameters:
+        - name: project_id
+          description: ID of the project
+          required: true
+          in: path
+          schema:
+            type: string
+            maxLength: 255
+            example: proj1ab2c3d4
+        - name: integration_id
+          in: path
+          description: The ID of the integration
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+          example: intgr1a2b3c4d5e
+        - name: event_id
+          description: >-
+            Only return the deliveries of this event, whenever they were made.
+            They are returned in one page, so it cannot be used with
+            `start_date`, `end_date` or `starting_after`.
+          required: false
+          in: query
+          schema:
+            type: string
+            format: uuid
+            example: 5f2c9c1e-3b1a-4e0c-9d53-6a1f0b7c2a11
+        - name: status
+          description: Only return the deliveries with this status.
+          required: false
+          in: query
+          schema:
+            enum:
+              - succeeded
+              - retrying
+              - failed
+              - skipped
+            type: string
+        - name: template
+          description: Only return the deliveries made through this template of the vendor.
+          required: false
+          in: query
+          schema:
+            type: string
+            example: track
+        - name: limit
+          in: query
+          required: false
+          description: >-
+            Maximum number of items to return per page. Values below 1 or above
+            100 are clamped to that range rather than rejected.
+          schema:
+            type: integer
+            example: 10
+            default: 20
+        - name: starting_after
+          in: query
+          required: false
+          description: >-
+            Pagination cursor. Pass the id of the last item from the previous
+            page to fetch the next page; omit for the first page.
+          schema:
+            type: string
+            example: ent12354
+        - name: start_date
+          description: Start date for the data range (ISO 8601 format)
+          in: query
+          schema:
+            type: string
+            format: date
+            example: '2024-01-01'
+        - name: end_date
+          description: End date for the data range (ISO 8601 format)
+          in: query
+          schema:
+            type: string
+            format: date
+            example: '2024-12-31'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListIntegrationEventDeliveries'
+          headers:
+            RevenueCat-Rate-Limit-Current-Usage:
+              $ref: '#/components/headers/RateLimitCurrentUsage'
+            RevenueCat-Rate-Limit-Current-Limit:
+              $ref: '#/components/headers/RateLimitCurrentLimit'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '423':
+          $ref: '#/components/responses/Locked'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/InternalError'
+  /projects/{project_id}/integrations/{integration_id}/event_deliveries/{event_id}:
+    get:
+      summary: Get the deliveries of an event to an integration, with their attempts
+      operationId: get-integration-event-deliveries
+      x-revenuecat-rate-limiting-domain: project_configuration
+      x-scopes:
+        - project_configuration:integrations:read
+        - customer_information:customers:read
+      tags:
+        - Integration
+      parameters:
+        - name: project_id
+          description: ID of the project
+          required: true
+          in: path
+          schema:
+            type: string
+            maxLength: 255
+            example: proj1ab2c3d4
+        - name: integration_id
+          in: path
+          description: The ID of the integration
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+          example: intgr1a2b3c4d5e
+        - name: event_id
+          description: The ID of the event
+          required: true
+          in: path
+          schema:
+            type: string
+            format: uuid
+            example: 5f2c9c1e-3b1a-4e0c-9d53-6a1f0b7c2a11
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListIntegrationEventDeliveries'
+          headers:
+            RevenueCat-Rate-Limit-Current-Usage:
+              $ref: '#/components/headers/RateLimitCurrentUsage'
+            RevenueCat-Rate-Limit-Current-Limit:
+              $ref: '#/components/headers/RateLimitCurrentLimit'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '423':
+          $ref: '#/components/responses/Locked'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/InternalError'
+      description: >-
+        This endpoint requires the following permission(s):
+        <code>project_configuration:integrations:read</code>,
+        <code>customer_information:customers:read</code>. This endpoint belongs
+        to the <strong>Project Configuration</strong> domain, which has a
+        default rate limit of <strong>60 requests per minute</strong>.
   /projects/{project_id}/media_assets:
     get:
       summary: Get a list of media assets
@@ -25353,6 +25551,217 @@ components:
           statsig: '#/components/schemas/StatsigIntegration'
           telemetrydeck: '#/components/schemas/TelemetrydeckIntegration'
           tenjin: '#/components/schemas/TenjinIntegration'
+    IntegrationEventDelivery:
+      type: object
+      description: >-
+        One event sent to one integration through one of its templates. A vendor
+        that
+
+        is sent an event in more than one way has one delivery of it for each.
+      required:
+        - object
+        - event_id
+        - integration_id
+        - template
+        - status
+        - attempt_count
+        - last_attempt_at
+        - last_response_code
+        - skip_reasons
+      title: IntegrationEventDelivery
+      properties:
+        object:
+          description: >-
+            String representing the object's type. Objects of the same type
+            share the same value.
+          enum:
+            - integration.event_delivery
+          type: string
+        event_id:
+          description: The ID of the event.
+          type: string
+          format: uuid
+          example: 5f2c9c1e-3b1a-4e0c-9d53-6a1f0b7c2a11
+        integration_id:
+          description: The ID of the integration the event was sent to.
+          type: string
+          example: intgr1a2b3c4d5e
+        template:
+          description: >-
+            The way the vendor was sent the event. Most vendors have one; a
+            vendor with several, such as Mixpanel, has a delivery for each.
+          type: string
+          example: track
+        status:
+          description: >-
+            Where the delivery stands, which is how its newest attempt ended.
+            `succeeded`: the vendor took the event. `retrying`: the last attempt
+            failed and another one is scheduled. `failed`: the last attempt
+            failed and no other will be made. `skipped`: the event was not sent,
+            because the integration or the event did not meet what the vendor
+            needs.
+          enum:
+            - succeeded
+            - retrying
+            - failed
+            - skipped
+          type: string
+          example: succeeded
+        attempt_count:
+          description: >-
+            How many times the event was sent to the vendor. A time it was
+            skipped is not counted, so a delivery that was only skipped has 0.
+          type: integer
+          example: 2
+        last_attempt_at:
+          description: The time of the newest attempt, in milliseconds since epoch.
+          type: integer
+          format: int64
+          example: 1764839043000
+        last_response_code:
+          description: >-
+            The HTTP status the vendor answered the newest attempt with. Null
+            when that attempt got no answer or the event was skipped.
+          type:
+            - integer
+            - 'null'
+          example: 200
+        skip_reasons:
+          description: >-
+            Why the event was not sent, when the newest attempt of the delivery
+            was skipped. Null for any other status.
+          items:
+            type: string
+          type:
+            - array
+            - 'null'
+          example:
+            - token_not_set
+        attempts:
+          description: >-
+            The attempts of the delivery, oldest first. Only present when the
+            deliveries of one event are read, not in the list of an integration.
+          items:
+            $ref: '#/components/schemas/IntegrationEventDeliveryAttempt'
+          type: array
+    IntegrationEventDeliveryAttempt:
+      type: object
+      description: >-
+        One attempt at a delivery: what the vendor was sent and what it
+        answered, or
+
+        why nothing was sent. Credentials are masked in the bodies and the
+        headers. What
+
+        they say about the customer is not.
+      required:
+        - object
+        - attempt_number
+        - status
+        - attempted_at
+        - latency_ms
+        - response_code
+        - request_body
+        - response_headers
+        - response_body
+        - skip_reasons
+      title: IntegrationEventDeliveryAttempt
+      properties:
+        object:
+          description: >-
+            String representing the object's type. Objects of the same type
+            share the same value.
+          enum:
+            - integration.event_delivery_attempt
+          type: string
+        attempt_number:
+          description: >-
+            Which try of the delivery this was, counting from 1. It is 0 when
+            the event was skipped, because nothing was sent.
+          type: integer
+          example: 1
+        status:
+          description: >-
+            How this attempt ended. `succeeded`: the vendor took the event.
+            `retrying`: it failed and another attempt was scheduled. `failed`:
+            it failed and no other attempt was made. `skipped`: the event was
+            not sent.
+          enum:
+            - succeeded
+            - retrying
+            - failed
+            - skipped
+          type: string
+          example: succeeded
+        attempted_at:
+          description: The time of the attempt, in milliseconds since epoch.
+          type: integer
+          format: int64
+          example: 1764839043000
+        latency_ms:
+          description: >-
+            How long the vendor took to answer, in milliseconds. Null when the
+            event was skipped.
+          type:
+            - integer
+            - 'null'
+          example: 180
+        response_code:
+          description: >-
+            The HTTP status the vendor answered with. Null when it gave no
+            answer or the event was skipped.
+          type:
+            - integer
+            - 'null'
+          example: 200
+        request_body:
+          description: >-
+            What the vendor was sent, as JSON, or as text when it was not stored
+            as JSON. Null when the event was skipped.
+          example:
+            event: rc_renewal_event
+            properties:
+              token: '***'
+              distinct_id: a-customer
+          anyOf:
+            - anyOf:
+                - type: object
+                  additionalProperties: true
+                - items: {}
+                  type: array
+                - type: string
+            - type: 'null'
+        response_headers:
+          description: >-
+            The headers of the answer of the vendor. Null when it gave no answer
+            or the event was skipped.
+          example:
+            content-type: application/json
+          anyOf:
+            - type: object
+              additionalProperties:
+                type: string
+            - type: 'null'
+        response_body:
+          description: >-
+            The body of the answer of the vendor, as text, whatever its format.
+            A JSON body is written again after its credentials are masked, so
+            its spacing and escaping can differ from what the vendor sent. A
+            body longer than 64 KiB can be cut to its start. Null when the
+            vendor gave no answer or the event was skipped.
+          type:
+            - string
+            - 'null'
+          example: '{"status": 1}'
+        skip_reasons:
+          description: Why the event was not sent. Null for an attempt that was sent.
+          items:
+            type: string
+          type:
+            - array
+            - 'null'
+          example:
+            - token_not_set
     IntegrationStatus:
       type: string
       description: >-
@@ -27348,6 +27757,51 @@ components:
           example: /v2/projects/proj1ab2c3d4/iam/authentication_methods
           maxLength: 5000
       additionalProperties: false
+    ListIntegrationEventDeliveries:
+      type: object
+      required:
+        - object
+        - items
+        - url
+        - next_page
+      title: ListIntegrationEventDeliveries
+      properties:
+        object:
+          description: >-
+            String representing the object's type. Objects of the same type
+            share the same value. Always has the value `list`.
+          enum:
+            - list
+          type: string
+        items:
+          description: >-
+            Event deliveries of the integration, newest activity first. A list
+            of the integration has the ones whose newest attempt was made in the
+            days asked for, and a page of it can have fewer items than `limit`,
+            or none, and still have a next page. The deliveries of one event
+            come in one page.
+          items:
+            $ref: '#/components/schemas/IntegrationEventDelivery'
+          type: array
+        url:
+          description: The URL where this list can be accessed.
+          type: string
+          maxLength: 5000
+          example: >-
+            /v2/projects/proj1ab2c3d4/integrations/intgr1a2b3c4d5e/event_deliveries
+        next_page:
+          description: >-
+            URL to access the next page of event deliveries. If null, there is
+            no next page. Its `starting_after` is a cursor of the list, not the
+            ID of an item. The pages after the first show each delivery as it
+            was when the first page was read, so a delivery attempted again
+            since then keeps its place and its earlier status. Ask for the list
+            again to see it as it is now.
+          type:
+            - string
+            - 'null'
+          example: >-
+            /v2/projects/proj1ab2c3d4/integrations/intgr1a2b3c4d5e/event_deliveries?starting_after=WzE3NjQ4MzkxMDAwMDAwMDAsIDkyMjMzNzIwMzY4NTQ3NzU4MDcsIDE3NjQ4MzkwNDMwMDAwMDAsIDkxMiwgMTc2NDI4ODAwMDAwMDAwMF0&limit=20
     ListIntegrationVendors:
       type: object
       required:
