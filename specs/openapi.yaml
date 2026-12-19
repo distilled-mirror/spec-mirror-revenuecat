@@ -5395,6 +5395,14 @@ paths:
   /projects/{project_id}/customers/{customer_id}/events:
     get:
       summary: Get a list of the customer's events
+      description: >-
+        Returns the customer's events, newest first. Omitting `environment`
+        returns production events only, the same as `environment=production`. To
+        get sandbox events, pass `environment=sandbox`. This endpoint requires
+        the following permission(s):
+        <code>customer_information:customers:read</code>. This endpoint belongs
+        to the <strong>Customer Information</strong> domain, which has a default
+        rate limit of <strong>480 requests per minute</strong>.
       operationId: list-customer-events
       x-revenuecat-rate-limiting-domain: customer_information
       x-scopes:
@@ -5421,7 +5429,9 @@ paths:
             example: 19b8de26-77c1-49f1-aa18-019a391603e2
         - name: environment
           in: query
-          description: Filter by environment, omit to include both.
+          description: >-
+            Filter by environment. Omit to include both, unless the endpoint's
+            description says otherwise.
           schema:
             type: string
             enum:
@@ -5475,11 +5485,6 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/InternalError'
-      description: >-
-        This endpoint requires the following permission(s):
-        <code>customer_information:customers:read</code>. This endpoint belongs
-        to the <strong>Customer Information</strong> domain, which has a default
-        rate limit of <strong>480 requests per minute</strong>.
   /projects/{project_id}/customers/{customer_id}/invoices:
     get:
       summary: Get a list of the customer's invoices
@@ -5656,7 +5661,9 @@ paths:
             example: 19b8de26-77c1-49f1-aa18-019a391603e2
         - name: environment
           in: query
-          description: Filter by environment, omit to include both.
+          description: >-
+            Filter by environment. Omit to include both, unless the endpoint's
+            description says otherwise.
           schema:
             type: string
             enum:
@@ -5761,7 +5768,9 @@ paths:
             example: 19b8de26-77c1-49f1-aa18-019a391603e2
         - name: environment
           in: query
-          description: Filter by environment, omit to include both.
+          description: >-
+            Filter by environment. Omit to include both, unless the endpoint's
+            description says otherwise.
           schema:
             type: string
             enum:
@@ -13048,10 +13057,20 @@ paths:
         default rate limit of <strong>480 requests per minute</strong>.
   /projects/{project_id}/subscriptions/{subscription_id}/actions/cancel:
     post:
-      summary: Cancel an active Web Billing subscription
+      summary: Cancel an active Web Billing or Play Store subscription
       description: >-
-        Cancel an active Web Billing subscription. The customer will lose access
-        to the associated entitlements at the end of the current period.
+        Cancel an active Web Billing or Play Store subscription. The
+        subscription stops renewing and nothing is refunded: the customer keeps
+        access to the associated entitlements until the end of the current
+        period.
+
+
+        A subscription that is already cancelled or expired is returned
+        unchanged.
+
+
+        Other stores are not supported. To refund a Play Store subscription,
+        refund its transaction instead.
          This endpoint requires the following permission(s): <code>customer_information:subscriptions:read_write</code>. This endpoint belongs to the <strong>Customer Information</strong> domain, which has a default rate limit of <strong>480 requests per minute</strong>.
       operationId: cancel-subscription
       x-revenuecat-rate-limiting-domain: customer_information
@@ -20362,7 +20381,9 @@ components:
             Human-readable percentile range that the app falls into within the
             peer group. Expressed as `"<lower>-<upper>"` where lower/upper are
             the percentile bounds (0-10, 10-20, ..., 90-100). `null` when the
-            app does not have enough data to be placed in a bucket.
+            app does not have enough data to be placed in a bucket. Higher
+            percentile buckets are better, even for reverse metrics like churn
+            rate.
           type:
             - string
             - 'null'
@@ -20474,9 +20495,16 @@ components:
         - revenue_reporting_mode
       properties:
         events:
-          description: The events this integration can send, each with its own settings.
+          description: >-
+            The events this integration can send, each with its own settings. A
+            project can have events that are not listed here. Read the events of
+            a project from `GET
+            /projects/{project_id}/integrations/vendors/{integration_vendor}`
+            (`get-integration-vendor`) before writing them.
           type: object
-          additionalProperties: true
+          additionalProperties:
+            type: object
+            description: An event of the project that is not listed here.
           required:
             - initial_purchase_event
             - trial_started_event
@@ -20702,9 +20730,16 @@ components:
           x-environment: sandbox
           format: password
         events:
-          description: The events this integration can send, each with its own settings.
+          description: >-
+            The events this integration can send, each with its own settings. A
+            project can have events that are not listed here. Read the events of
+            a project from `GET
+            /projects/{project_id}/integrations/vendors/{integration_vendor}`
+            (`get-integration-vendor`) before writing them.
           type: object
-          additionalProperties: false
+          additionalProperties:
+            type: object
+            description: An event of the project that is not listed here.
           properties:
             initial_purchase_event:
               description: A first purchase of a subscription that does not start a trial.
@@ -40430,9 +40465,16 @@ components:
         - revenue_reporting_mode
       properties:
         events:
-          description: The events this integration can send, each with its own settings.
+          description: >-
+            The events this integration can send, each with its own settings. A
+            project can have events that are not listed here. Read the events of
+            a project from `GET
+            /projects/{project_id}/integrations/vendors/{integration_vendor}`
+            (`get-integration-vendor`) before writing them.
           type: object
-          additionalProperties: true
+          additionalProperties:
+            type: object
+            description: An event of the project that is not listed here.
           required:
             - initial_purchase_event
             - trial_started_event
@@ -40637,9 +40679,16 @@ components:
             to. An active integration needs it.
           format: password
         events:
-          description: The events this integration can send, each with its own settings.
+          description: >-
+            The events this integration can send, each with its own settings. A
+            project can have events that are not listed here. Read the events of
+            a project from `GET
+            /projects/{project_id}/integrations/vendors/{integration_vendor}`
+            (`get-integration-vendor`) before writing them.
           type: object
-          additionalProperties: false
+          additionalProperties:
+            type: object
+            description: An event of the project that is not listed here.
           properties:
             initial_purchase_event:
               description: A first purchase of a subscription that does not start a trial.
