@@ -14209,6 +14209,8 @@ components:
         - amount_due_cents
         - subtotal_cents
         - status
+        - period
+        - pdf_url
       properties:
         object:
           description: >-
@@ -14239,6 +14241,14 @@ components:
           description: Stripe invoice status.
           type: string
           example: paid
+        period:
+          $ref: '#/components/schemas/AccountBillingPeriod'
+        pdf_url:
+          description: URL of the Stripe-hosted invoice PDF, when available.
+          type:
+            - string
+            - 'null'
+          example: https://pay.stripe.com/invoice/invst_123/pdf
       additionalProperties: false
     AccountBillingPeriod:
       type: object
@@ -34720,9 +34730,7 @@ components:
           type: string
           example: proj1ab2c3d4
         paywall_id:
-          description: >-
-            ID of the v2-visible paywall attached to this offering, or null if
-            none.
+          description: ID of the paywall attached to this offering, or null if none.
           type:
             - string
             - 'null'
@@ -34732,13 +34740,15 @@ components:
         default_flow_id:
           description: >-
             ID of the offering's default Flow, or null if it has none. The
-            default Flow is the paywall Flow whose paywall screen is attached to
-            this offering: apps show it when they present this offering's
-            paywall outside a Checkpoint, once the Flow is published. Other
-            Flows can also use this offering; they aren't listed here. When set,
-            `paywall_id` is that paywall screen. Publish the Flow as a whole,
-            not that paywall on its own: publishing only the paywall leaves the
-            Flow's other screens unpublished.
+            default Flow can be a Paywall Flow or a published General Flow that
+            owns this offering. Apps show it when they present this offering's
+            paywall outside a Checkpoint, once the Flow is published. Presenting
+            a General Flow this way requires SDK version 5.83.0 or later on iOS
+            and 10.16.0 or later on Android. Other Flows can also use this
+            offering; they aren't listed here. When set, `paywall_id` is that
+            paywall screen. Publish the Flow as a whole, not that paywall on its
+            own: publishing only the paywall leaves the Flow's other screens
+            unpublished.
           type:
             - string
             - 'null'
